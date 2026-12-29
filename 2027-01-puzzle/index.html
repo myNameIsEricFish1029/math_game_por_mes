@@ -6,7 +6,17 @@
 <title>拼圖收集賽局｜數學小遊戲</title>
 <style>
   :root{--bg:#1b2130;--card:#252d40;--line:#3a4460;--txt:#eef0f6;--sub:#a9b1c7;--accent:#ff8f73;--gold:#ffd27a}
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;touch-action:manipulation}  /* 連點不會觸發雙擊放大，仍可兩指縮放 */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  html[data-font="l"]{font-size:125%}
+  html[data-font="xl"]{font-size:150%}
+  html[data-font="xl"] .stats{grid-template-columns:repeat(2,1fr)}
+  html[data-font="xl"] .actions{grid-template-columns:1fr 1fr}
+  html[data-font="xl"] #next{grid-column:1/-1}
+  .fontsize{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+  .fontsize button{padding:4px 12px}
+  .fontsize button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);font-weight:700}
+  input[type=checkbox]{width:1em;height:1em;vertical-align:-.1em}
   body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,"Noto Sans TC",sans-serif;line-height:1.6}
   main{max-width:720px;margin:0 auto;padding:16px}
   a{color:var(--gold)}
@@ -29,7 +39,7 @@
   .dups{display:flex;gap:5px;align-items:center}
   .dups i{width:22px;height:8px;border-radius:4px;background:#151a27;display:inline-block}
   .dups i.on{background:var(--accent)}
-  #log{max-height:96px;overflow:auto;font-size:.85rem;color:var(--sub)}
+  #log{max-height:7em;overflow:auto;font-size:.85rem;color:var(--sub)}
   #result{display:none;border-color:var(--gold)}
   #score{font-size:2rem;color:var(--gold);font-weight:700}
   label{cursor:pointer}
@@ -38,6 +48,12 @@
 </head>
 <body>
 <main>
+  <div class="fontsize">
+    <span class="small">字體大小</span>
+    <button data-size="m">標準</button>
+    <button data-size="l">大</button>
+    <button data-size="xl">特大</button>
+  </div>
   <a href="../">← 遊戲目錄</a>
   <h1>🧩 拼圖收集賽局</h1>
   <div class="small">30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，每提早 1 輪再加 5 分，剩下的鑽石也算分。</div>
@@ -286,6 +302,16 @@ $("copy").onclick=()=>{
   const fail=()=>window.prompt("請手動複製",text);
   navigator.clipboard ? navigator.clipboard.writeText(text).then(()=>$("copy").textContent="已複製",fail) : fail();
 };
+// ---- 字體大小（記在這支手機／電腦上）----
+function setFont(size){
+  document.documentElement.dataset.font=size;
+  document.querySelectorAll(".fontsize button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.size===size));
+  try{localStorage.setItem("puzzle202701.font",size)}catch(e){}
+}
+document.querySelectorAll(".fontsize button").forEach(b=>b.onclick=()=>setFont(b.dataset.size));
+let savedFont="m";
+try{const v=localStorage.getItem("puzzle202701.font"); if(["m","l","xl"].includes(v)) savedFont=v;}catch(e){}
+setFont(savedFont);
 const fromUrl=Number(new URLSearchParams(location.search).get("seed"));
 start(Number.isInteger(fromUrl)&&fromUrl>0?fromUrl:randomSeed());
 </script>
