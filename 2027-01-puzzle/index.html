@@ -263,7 +263,8 @@ function renderResult(){
   $("title").textContent=g.doneAt?`第 ${g.doneAt} 輪集滿！`:"時間到，沒有集滿";
   $("score").textContent=`${score} 分`;
   $("detail").innerHTML="";
-  [`剩餘鑽石 ${finalGems(g)}，共花費 ${g.spent}`,
+  [score>=h.score?"🎉 恭喜達成此局最佳解！太神了！":"💪 這副牌還有進步空間，再加油！",
+   `剩餘鑽石 ${finalGems(g)}，共花費 ${g.spent}`,
    g.doneAt?`提早完賽加分 ${earlyBonus(g.doneAt)}（剩 ${ROUNDS-g.doneAt} 輪 × ${EARLY}）`:"沒有集滿，無提早完賽加分",
    `運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
    `這副牌的事後最高分：${h.score} 分`+(h.round?"（第 ？ 輪集滿，花 ？ 鑽）":"")]
