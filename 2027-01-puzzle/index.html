@@ -40,7 +40,7 @@
 <main>
   <a href="../">← 遊戲目錄</a>
   <h1>🧩 拼圖收集賽局</h1>
-  <div class="small">30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，剩下的鑽石也算分。</div>
+  <div class="small">30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，每提早 1 輪再加 5 分，剩下的鑽石也算分。</div>
 
   <details class="card">
     <summary>完整規則</summary>
@@ -51,7 +51,7 @@
       <li>價格看圖片上還缺幾款，缺越少越貴（單買／3 片包）：缺 10 款以上 30／70；缺 5～9 款 50／120；缺 1～4 款 90／220。</li>
       <li>累積 5 片重複，立即換 1 片缺的拼圖。<b>兌換款在獎池裡的 2 片仍保留，之後抽到算重複。</b></li>
       <li>集滿就結束，剩下輪數的鑽石（每輪 50）照樣發給你。</li>
-      <li>分數 = 集滿 500 ＋ 鑽石每 10 顆 3 分 ＋ 第 20 輪（含）前集滿 300。30 輪沒集滿只算鑽石分。</li>
+      <li>分數 = 集滿 500 ＋ 鑽石每 10 顆 3 分 ＋ 第 20 輪（含）前集滿 300 ＋ 提早完賽每剩 1 輪 5 分（以 30 輪計）。30 輪沒集滿只算鑽石分。</li>
     </ul>
   </details>
 
@@ -102,7 +102,8 @@ const N=18, ROUNDS=30, K=5, INCOME=50;
 // 價格看「圖片上還缺幾款」：缺越少越貴
 const TIERS=[{min:10,1:30,3:70},{min:5,1:50,3:120},{min:1,1:90,3:220}];
 const price=(missing,n)=>TIERS.find(t=>missing>=t.min)[n];
-const REWARD=500, BONUS=300, BONUS_ROUND=20;
+const REWARD=500, BONUS=300, BONUS_ROUND=20, EARLY=5;
+const earlyBonus=done=>done?(ROUNDS-done)*EARLY:0;
 const $=id=>document.getElementById(id);
 
 // ---- 可重現的亂數：同一個編號＝同一副牌 ----
@@ -161,7 +162,7 @@ function next(g){
 }
 function finalGems(g){ return g.gems + (g.doneAt ? (ROUNDS-g.doneAt)*INCOME : 0); }
 function scoreOf(done,gems){
-  return gems*3/10 + (done ? REWARD + (done<=BONUS_ROUND?BONUS:0) : 0);
+  return gems*3/10 + (done ? REWARD + (done<=BONUS_ROUND?BONUS:0) : 0) + earlyBonus(done);
 }
 // 這副牌總共要抽幾片才集滿（抽牌順序固定，跟什麼時候買無關）
 function drawsNeeded(seed){
@@ -208,8 +209,8 @@ function luckName(n){
 // ---- 畫面 ----
 let game;
 const store={
-  get(){try{return Number(localStorage.getItem("puzzle202701.v2.best"))||0}catch(e){return 0}},
-  set(v){try{localStorage.setItem("puzzle202701.v2.best",v)}catch(e){}}
+  get(){try{return Number(localStorage.getItem("puzzle202701.v3.best"))||0}catch(e){return 0}},
+  set(v){try{localStorage.setItem("puzzle202701.v3.best",v)}catch(e){}}
 };
 const played=new Set();   // 重玩同一副牌的分數不列入最高分
 
@@ -263,6 +264,7 @@ function renderResult(){
   $("score").textContent=`${score} 分`;
   $("detail").innerHTML="";
   [`剩餘鑽石 ${finalGems(g)}，共花費 ${g.spent}`,
+   g.doneAt?`提早完賽加分 ${earlyBonus(g.doneAt)}（剩 ${ROUNDS-g.doneAt} 輪 × ${EARLY}）`:"沒有集滿，無提早完賽加分",
    `運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
    `這副牌的事後最高分：${h.score} 分`+(h.round?`（第 ${h.round} 輪集滿，花 ${h.cost} 鑽）`:"")]
    .forEach(s=>{const p=document.createElement("div");p.textContent=s;$("detail").appendChild(p);});
