@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>串珠實驗室｜數學小遊戲</title>
+<style>
+  :root{--bg:#1b2130;--card:#252d40;--line:#3a4460;--txt:#eef0f6;--sub:#a9b1c7;--accent:#ff8f73;--gold:#ffd27a}
+  *{box-sizing:border-box;touch-action:manipulation}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  html[data-font="l"]{font-size:125%}
+  html[data-font="xl"]{font-size:150%}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.6}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  a{color:var(--gold)}
+  h1{font-size:1.35rem;margin:6px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .small{font-size:.8rem;color:var(--sub)}
+  button,select,input{font:inherit;border:1px solid var(--line);background:#303a54;color:var(--txt);border-radius:10px;padding:6px 10px}
+  button{cursor:pointer}
+  button.primary{background:var(--accent);color:#2a1410;border-color:var(--accent);font-weight:700}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+  .fontsize{justify-content:flex-end;margin:0}
+  .fontsize button{padding:4px 12px}
+  .fontsize button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);font-weight:700}
+  .layout{display:grid;grid-template-columns:1fr;gap:12px}
+  .layout>section{min-width:0}
+  @media(min-width:900px){.layout{grid-template-columns:620px 1fr}}
+  #board{display:block;width:100%;max-width:620px;margin:0 auto;border-radius:12px;background:#d9c7a7;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;scroll-margin-top:8px}
+  .ops{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+  .ops button{padding:10px 4px}
+  #msg{color:var(--gold);min-height:3.2em;margin:4px 0}
+  #guess{width:6em}
+  #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:420px;overflow:auto}
+  #gallery button{background:#faf6ee;color:#333;padding:2px;display:flex;flex-direction:column;align-items:center}
+  #gallery canvas{width:88px;height:88px}
+  #gallery span{font:12px Consolas,monospace;word-break:break-all;line-height:1.3}
+  #hints li{margin:4px 0}
+  #calc{display:none}
+  #calc.open{display:block}
+  .calcrow{display:grid;grid-template-columns:1fr auto 5em 1.5em;gap:6px;align-items:center;margin:4px 0}
+  .calcrow input{width:100%}
+  .ok{color:#7ee08a}.no{color:#ff7b7b}
+  @media(max-width:899px){
+    #calc{position:fixed;left:0;right:0;bottom:0;max-height:41vh;overflow:auto;margin:0;border-radius:14px 14px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.5);z-index:5}
+    body.calcopen{padding-bottom:48vh}
+  }
+  ul{padding-left:1.2em;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+  <div class="row fontsize">
+    <span class="small">字體大小</span>
+    <button data-size="m">標準</button>
+    <button data-size="l">大</button>
+    <button data-size="xl">特大</button>
+  </div>
+  <a href="../">← 遊戲目錄</a>
+  <h1>📿 串珠實驗室</h1>
+  <div class="small">自己排、自己收集、自己算。程式只負責判斷重複與驗算，不主動給答案。</div>
+
+  <details class="card">
+    <summary>玩法</summary>
+    <ul>
+      <li>選好各色顆數（總數 2～12），按「開始這一題」。</li>
+      <li>把盤子裡的珠子拖到圓環上；點盤子裡的珠子會放進第一個空格。</li>
+      <li>圓環上的珠子：拖到另一格是交換，點一下是拿掉。</li>
+      <li>排滿後按「收藏」。如果跟收過的是同一條，會告訴你怎麼轉（或翻）就一樣。</li>
+      <li><b>項鍊</b>：轉一轉一樣就算同一條。<b>手鍊</b>：轉或翻面一樣都算同一條。</li>
+      <li>最後的問題：<b>總共有幾種不同的？</b>猜一個數字按「驗算」。卡住可以用「計算台」和提示。</li>
+    </ul>
+  </details>
+
+  <div class="card">
+    <div class="row" id="counts"></div>
+    <div class="row">
+      <select id="mode" aria-label="對稱方式">
+        <option value="B">旋轉＋翻面（手鍊）</option>
+        <option value="N">只算旋轉（項鍊）</option>
+      </select>
+      <button id="start" class="primary">開始這一題</button>
+    </div>
+    <div class="row">
+      <span class="small">快速選題</span>
+      <button data-preset="5,6,0,0">黑5白6</button>
+      <button data-preset="4,4,0,0">黑4白4</button>
+      <button data-preset="3,3,3,0">三色各3</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section>
+      <canvas id="board" width="620" height="610" aria-label="串珠圓環"></canvas>
+      <div class="ops">
+        <button id="rot">轉一格 ↻</button>
+        <button id="flipBtn">翻面 ⇋</button>
+        <button id="clear">清空</button>
+        <button id="collect" class="primary">收藏 ★</button>
+      </div>
+      <div id="msg" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <div class="card">
+        <b id="countText"></b>
+        <div class="small">點縮圖可以放回圓環上繼續玩</div>
+        <div id="gallery"></div>
+      </div>
+      <div class="card">
+        <div class="row">我猜總共有 <input id="guess" inputmode="numeric" pattern="[0-9]*"> 種 <button id="check">驗算</button></div>
+        <div id="verdict" class="small" aria-live="polite"></div>
+        <div class="row">
+          <button id="calcBtn">計算台</button>
+          <button id="hintBtn">下一層提示</button>
+          <button id="copy">複製收藏清單</button>
+        </div>
+        <ol id="hints"></ol>
+      </div>
+      <div class="card" id="calc">
+        <div class="row" style="justify-content:space-between"><b>計算台：每個操作有幾個排列不變？</b><button id="calcClose">關閉</button></div>
+        <div class="small">按「看操作」看軸或轉法，自己算出不變的直線排列數，填完按「對答案」。</div>
+        <div id="calcRows"></div>
+        <div class="row"><button id="calcCheck" class="primary">對答案</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const LETTERS="ABCD", COLORS=["#2b2b2b","#f4f1ea","#d64541","#2e86c1"], NAMES=["黑","白","紅","藍"], MAX_BEADS=12;
+
+// ---- 數學部分（不碰畫面）----
+// 操作：["R",k] 順時針轉 k 格；["F",k] 翻面
+function operations(n,flip){
+  const ops=[];
+  for(let k=0;k<n;k++) ops.push(["R",k]);
+  if(flip) for(let k=0;k<n;k++) ops.push(["F",k]);
+  return ops;
+}
+function applyOp(seq,[kind,k]){
+  const n=seq.length;
+  return seq.map((_,i)=>seq[((kind==="R"?i-k:k-i)%n+n)%n]);
+}
+// 同一條珠串的所有樣子裡取字典序最小者當代表
+function canonical(seq,flip){
+  return operations(seq.length,flip).map(op=>applyOp(seq,op).join("")).sort()[0];
+}
+function cycleLengths(n,op){
+  const seen=Array(n).fill(false), image=applyOp([...Array(n).keys()],op), lengths=[];
+  for(let s=0;s<n;s++){
+    let len=0,i=s;
+    while(!seen[i]){seen[i]=true;i=image[i];len++;}
+    if(len) lengths.push(len);
+  }
+  return lengths;
+}
+// 做完操作 op 長相不變的直線排列數
+function fixedCount(counts,op){
+  const lengths=cycleLengths(counts.reduce((a,b)=>a+b,0),op), memo=new Map();
+  return (function fill(idx,remain){
+    if(idx===lengths.length) return 1;
+    const key=idx+":"+remain.join(",");
+    if(memo.has(key)) return memo.get(key);
+    let total=0;
+    remain.forEach((left,c)=>{
+      if(left>=lengths[idx]){const next=[...remain];next[c]-=lengths[idx];total+=fill(idx+1,next);}
+    });
+    memo.set(key,total);
+    return total;
+  })(0,counts);
+}
+function totalDistinct(counts,flip){
+  const ops=operations(counts.reduce((a,b)=>a+b,0),flip);
+  return ops.reduce((s,op)=>s+fixedCount(counts,op),0)/ops.length;
+}
+function opName([kind,k],n){
+  if(kind==="R") return k===0?"原地不動":`順時針轉 ${k} 格`;
+  if(n%2) return `翻面（軸過 1 珠 1 縫）#${k+1}`;
+  return `翻面（軸過${k%2===0?"兩顆珠":"兩個縫"}）#${Math.floor(k/2)+1}`;
+}
+function describe([kind,k]){
+  if(kind==="R") return k===0?"原封不動放上去":`順時針轉 ${k} 格`;
+  return k===0?"翻面":`先翻面、再順時針轉 ${k} 格`;
+}
+
+// ---- 畫面 ----
+const $=id=>document.getElementById(id);
+const CX=310, CY=270, RING=190, R=30;
+let counts,n,flip,key,found,ring,axis=null,drag=null,hintLevel=0;
+
+let progress={};
+try{progress=JSON.parse(localStorage.getItem("beads202701.progress"))||{}}catch(e){}
+function save(){
+  progress[key]=found.map(s=>s.map(c=>LETTERS[c]).join(""));
+  try{localStorage.setItem("beads202701.progress",JSON.stringify(progress))}
+  catch(e){say("這個瀏覽器無法存檔，關掉頁面後收藏會消失。")}
+}
+const say=text=>{$("msg").textContent=text};
+
+NAMES.forEach((name,i)=>{
+  const label=document.createElement("label");
+  label.textContent=`${name}(${LETTERS[i]}) `;
+  const sel=document.createElement("select"); sel.id="c"+i;
+  for(let k=0;k<=MAX_BEADS;k++) sel.add(new Option(k,k));
+  sel.value=[4,4,0,0][i];
+  label.appendChild(sel); $("counts").appendChild(label);
+});
+
+function startPuzzle(){
+  const next=NAMES.map((_,i)=>Number($("c"+i).value)), total=next.reduce((a,b)=>a+b,0);
+  if(total<2||total>MAX_BEADS){ say(`總顆數請設在 2 到 ${MAX_BEADS} 之間。`); return; }
+  counts=next; n=total; flip=$("mode").value==="B";
+  key=(flip?"B":"N")+"-"+counts.join("-");
+  found=(progress[key]||[]).map(s=>[...s].map(ch=>LETTERS.indexOf(ch)));
+  ring=Array(n).fill(null); axis=null; drag=null; hintLevel=0;
+  $("guess").value=""; $("verdict").textContent=""; $("hints").innerHTML="";
+  closeCalc(); buildCalc();
+  say("把盤子裡的珠子拖上圓環（點一下也可以）。點圓環上的珠子可以拿掉。");
+  draw(); drawGallery();
+}
+
+const slotPos=i=>{const a=(-90+360*i/n)*Math.PI/180;return [CX+RING*Math.cos(a),CY+RING*Math.sin(a)];};
+const remaining=c=>counts[c]-ring.filter(x=>x===c).length;
+function trayPos(){
+  const colors=[0,1,2,3].filter(c=>counts[c]), gap=620/(colors.length+1);
+  return colors.map((c,i)=>[c,gap*(i+1),545]);
+}
+function bead(cx,x,y,r,color){
+  cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);cx.fillStyle=COLORS[color];cx.fill();
+  cx.lineWidth=1;cx.strokeStyle="#555";cx.stroke();
+  if(r<14) return;
+  cx.beginPath();cx.ellipse(x-r*.33,y-r*.45,r*.23,r*.2,0,0,Math.PI*2);
+  cx.fillStyle=color===0?"#999":"#fff";cx.fill();
+  cx.fillStyle=color===1?"#333":"#fff";cx.font=`bold ${r*.8}px Consolas,monospace`;
+  cx.fillText(LETTERS[color],x+r*.08,y+r*.12);
+}
+function draw(){
+  const cv=$("board"), dpr=window.devicePixelRatio||1;
+  if(cv.width!==620*dpr){cv.width=620*dpr;cv.height=610*dpr;cv.style.height="auto";}
+  const c=cv.getContext("2d");
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,620,610);
+  c.textAlign="center";c.textBaseline="middle";
+  c.beginPath();c.arc(CX,CY,RING,0,Math.PI*2);c.lineWidth=4;c.strokeStyle="#8a6d3b";c.stroke();
+  if(axis!==null){
+    const a=(-90+180*axis/n)*Math.PI/180, dx=Math.cos(a)*240, dy=Math.sin(a)*240;
+    c.beginPath();c.setLineDash([8,6]);c.moveTo(CX-dx,CY-dy);c.lineTo(CX+dx,CY+dy);
+    c.lineWidth=3;c.strokeStyle="#a00";c.stroke();c.setLineDash([]);
+  }
+  ring.forEach((color,i)=>{
+    const [x,y]=slotPos(i);
+    if(color===null){
+      c.beginPath();c.arc(x,y,R,0,Math.PI*2);c.fillStyle="#e9dcc3";c.fill();
+      c.setLineDash([4,3]);c.lineWidth=1;c.strokeStyle="#8a6d3b";c.stroke();c.setLineDash([]);
+    }else bead(c,x,y,R,color);
+  });
+  const [sx,sy]=slotPos(0);
+  c.fillStyle="#3b2c10";c.font="18px sans-serif";c.fillText("▼ 起點",sx,sy-R-16);
+  c.fillStyle="#5a4420";c.font="bold 28px Consolas,monospace";
+  c.fillText(ring.map(x=>x===null?"_":LETTERS[x]).join(""),CX,CY);
+  c.font="16px sans-serif";c.fillText("從起點順時針讀",CX,CY+32);
+  c.fillStyle="#b89b6c";c.fillRect(20,505,580,100);c.lineWidth=2;c.strokeStyle="#8a6d3b";c.strokeRect(20,505,580,100);
+  trayPos().forEach(([color,x,y])=>{
+    if(remaining(color)) bead(c,x,y,R,color);
+    c.fillStyle="#222";c.font="bold 20px sans-serif";c.fillText(`${NAMES[color]} × ${remaining(color)}`,x,y+R+17);
+  });
+  if(drag) bead(c,drag.x,drag.y,R,drag.color);
+}
+function drawGallery(){
+  const box=$("gallery"); box.innerHTML="";
+  found.forEach((seq,idx)=>{
+    const b=document.createElement("button"), cv=document.createElement("canvas"), label=document.createElement("span");
+    cv.width=cv.height=176;
+    const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); c.textAlign="center"; c.textBaseline="middle";
+    seq.forEach((color,i)=>{const a=(-90+360*i/n)*Math.PI/180;bead(c,44+32*Math.cos(a),44+32*Math.sin(a),n>9?7:9,color);});
+    c.fillStyle="#333";c.font="14px Consolas,monospace";c.fillText(idx+1,44,44);
+    label.textContent=seq.map(x=>LETTERS[x]).join("");
+    b.append(cv,label);
+    b.onclick=()=>{ring=[...seq];axis=null;draw();$("board").scrollIntoView({behavior:"smooth",block:"nearest"});};
+    box.appendChild(b);
+  });
+  $("countText").textContent=`已收集 ${found.length} 種不同的${flip?"手鍊":"項鍊"}`;
+}
+
+// ---- 拖放 ----
+function point(e){
+  const r=$("board").getBoundingClientRect();
+  return [(e.clientX-r.left)*620/r.width,(e.clientY-r.top)*610/r.height];
+}
+function hit(x,y){
+  for(let i=0;i<n;i++){const [sx,sy]=slotPos(i);if(Math.hypot(x-sx,y-sy)<=R+6) return {slot:i};}
+  for(const [color,tx,ty] of trayPos()) if(Math.hypot(x-tx,y-ty)<=R+8) return {tray:color};
+  return null;
+}
+const board=$("board");
+// 手指按在珠子上時不捲動頁面；按在空白處仍可上下滑
+board.addEventListener("touchstart",e=>{
+  const t=e.touches[0],h=hit(...point(t));
+  if(h && (h.tray!==undefined || ring[h.slot]!==null)) e.preventDefault();
+},{passive:false});
+board.addEventListener("touchmove",e=>{if(drag) e.preventDefault();},{passive:false});
+board.addEventListener("pointerdown",e=>{
+  if(e.button!==0&&e.button!==2) return;
+  const [x,y]=point(e), h=hit(x,y);
+  axis=null;
+  if(e.button===2){ if(h&&h.slot!==undefined) ring[h.slot]=null; draw(); return; }
+  if(h&&h.slot!==undefined&&ring[h.slot]!==null){
+    drag={color:ring[h.slot],from:h.slot,x,y,x0:x,y0:y,moved:false}; ring[h.slot]=null;
+  }else if(h&&h.tray!==undefined&&remaining(h.tray)){
+    drag={color:h.tray,from:null,x,y,x0:x,y0:y,moved:false};
+  }
+  if(drag) board.setPointerCapture(e.pointerId);
+  draw();
+});
+board.addEventListener("pointermove",e=>{
+  if(!drag) return;
+  [drag.x,drag.y]=point(e);
+  if(Math.hypot(drag.x-drag.x0,drag.y-drag.y0)>10) drag.moved=true;
+  draw();
+});
+board.addEventListener("pointerup",e=>{
+  if(!drag) return;
+  const d=drag; drag=null;
+  const h=hit(...point(e)), target=h&&h.slot!==undefined?h.slot:null;
+  if(!d.moved){
+    if(d.from===null) place(d.color);          // 點盤子：放進第一個空格
+  }else if(target!==null){
+    if(d.from!==null) ring[d.from]=ring[target]; // 兩格交換
+    ring[target]=d.color;
+  }
+  draw();
+});
+board.addEventListener("pointercancel",()=>{
+  if(drag&&drag.from!==null) ring[drag.from]=drag.color;
+  drag=null; draw();
+});
+board.addEventListener("contextmenu",e=>e.preventDefault());
+
+// ---- 操作 ----
+function place(color){const i=ring.indexOf(null);if(i>=0) ring[i]=color;}
+function operate(op){ring=applyOp(ring,op);axis=null;draw();}
+function collect(){
+  if(ring.includes(null)){ say("圓環還沒排滿。"); return; }
+  const seq=[...ring], k=canonical(seq,flip);
+  const idx=found.findIndex(old=>canonical(old,flip)===k);
+  if(idx>=0){
+    const op=operations(n,flip).find(o=>applyOp(found[idx],o).join("")===seq.join(""));
+    say(`這條跟第 ${idx+1} 號是同一條：把第 ${idx+1} 號${describe(op)}就會一樣。點縮圖自己轉轉看。`);
+    return;
+  }
+  found.push(seq); say(`新的一種！編號 ${found.length}。`); save(); drawGallery();
+  $("gallery").scrollTop=$("gallery").scrollHeight;
+}
+function checkGuess(){
+  const text=$("guess").value.trim();
+  if(!/^\d+$/.test(text)){ $("verdict").textContent="請輸入整數。"; return; }
+  const guess=Number(text), answer=totalDistinct(counts,flip);
+  $("verdict").textContent=guess===answer?`答對了，就是 ${answer} 種。下一步：說得出為什麼嗎？`
+    :guess>answer?"太多了，可能有重複算的。":"太少了，還有漏掉的。";
+}
+const HINTS=[
+  "把一條收藏放回圓環，一直按「轉一格」。它代表幾種不同的直線字串？每一條都一樣多嗎？",
+  "不管對稱，直線排列總共有幾個？每條收藏代表的字串數加起來，應該等於它。可以拿來查漏。",
+  "反過來想：固定一個操作（例如轉 2 格），有幾個直線排列做完之後長相不變？打開計算台逐列算。",
+  "把每個操作的「不變排列數」全部加起來，跟你的答案、操作總數比一比，有什麼關係？",
+];
+function hint(){
+  if(hintLevel>=HINTS.length) return;
+  const li=document.createElement("li"); li.textContent=HINTS[hintLevel++]; $("hints").appendChild(li);
+}
+function copyList(){
+  const head=$("mode").options[flip?0:1].text+" "+counts.map((c,i)=>c?NAMES[i]+c:"").filter(Boolean).join("、");
+  const text=[head,...found.map((s,i)=>`${i+1}. ${s.map(c=>LETTERS[c]).join("")}`)].join("\n");
+  const ok=()=>say("收藏清單已複製，可以直接貼給 C寶 討論。"), fail=()=>window.prompt("請手動複製",text);
+  navigator.clipboard?navigator.clipboard.writeText(text).then(ok,fail):fail();
+}
+
+// ---- 計算台 ----
+function buildCalc(){
+  const box=$("calcRows"); box.innerHTML="";
+  operations(n,flip).forEach(op=>{
+    const row=document.createElement("div"); row.className="calcrow";
+    const name=document.createElement("span"), see=document.createElement("button"),
+          input=document.createElement("input"), mark=document.createElement("b");
+    name.textContent=opName(op,n); see.textContent="看操作"; input.inputMode="numeric";
+    input.setAttribute("aria-label",opName(op,n)+" 的不變排列數");
+    see.onclick=()=>showOp(op);
+    row.append(name,see,input,mark); row.op=op; box.appendChild(row);
+  });
+}
+function checkCalc(){
+  [...$("calcRows").children].forEach(row=>{
+    const [, , input, mark]=row.children, text=input.value.trim();
+    if(!text){mark.textContent="";return;}
+    const ok=/^\d+$/.test(text)&&Number(text)===fixedCount(counts,row.op);
+    mark.textContent=ok?"✔":"✘"; mark.className=ok?"ok":"no";
+  });
+}
+// 圓環排滿時示範操作；翻面時畫出對稱軸
+function showOp(op){
+  const str=()=>ring.map(x=>x===null?"_":LETTERS[x]).join("");
+  const before=str();
+  ring=applyOp(ring,op); axis=op[0]==="F"?op[1]:null;
+  say(`${opName(op,n)}：${before} → ${str()}`);
+  draw(); $("board").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function openCalc(){$("calc").classList.add("open");document.body.classList.add("calcopen");}
+function closeCalc(){$("calc").classList.remove("open");document.body.classList.remove("calcopen");}
+
+// ---- 字體大小（和拼圖遊戲共用設定）----
+function setFont(size){
+  document.documentElement.dataset.font=size;
+  document.querySelectorAll(".fontsize button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.size===size));
+  try{localStorage.setItem("puzzle202701.font",size)}catch(e){}
+}
+document.querySelectorAll(".fontsize button").forEach(b=>b.onclick=()=>setFont(b.dataset.size));
+let savedFont="m";
+try{const v=localStorage.getItem("puzzle202701.font"); if(["m","l","xl"].includes(v)) savedFont=v;}catch(e){}
+setFont(savedFont);
+
+$("start").onclick=startPuzzle;
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+  b.dataset.preset.split(",").forEach((v,i)=>$("c"+i).value=v); startPuzzle();
+});
+$("rot").onclick=()=>operate(["R",1]);
+$("flipBtn").onclick=()=>operate(["F",0]);
+$("clear").onclick=()=>{ring=Array(n).fill(null);axis=null;draw();};
+$("collect").onclick=collect;
+$("check").onclick=checkGuess;
+$("guess").onkeydown=e=>{if(e.key==="Enter") checkGuess();};
+$("calcBtn").onclick=openCalc;
+$("calcClose").onclick=closeCalc;
+$("calcCheck").onclick=checkCalc;
+$("hintBtn").onclick=hint;
+$("copy").onclick=copyList;
+document.addEventListener("keydown",e=>{
+  if(["INPUT","SELECT","BUTTON","SUMMARY"].includes(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey) return;
+  if(e.key==="Enter"){collect();return;}
+  const c=LETTERS.indexOf(e.key.toUpperCase());
+  if(e.key.length===1&&c>=0&&remaining(c)>0){place(c);draw();}
+});
+startPuzzle();
+</script>
+</body>
+</html>
