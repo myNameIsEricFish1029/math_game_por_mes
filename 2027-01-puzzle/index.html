@@ -107,7 +107,7 @@
   <p>
     <button id="again">同一副牌再玩</button>
     <button id="fresh">新牌局</button>
-    <span class="small">牌局編號 <span id="seed"></span>｜本機最高分 <span id="best">—</span></span>
+    <span class="small">牌局編號 <span id="seed"></span>｜本機最高分 <span id="best">—</span>｜已達成最高分對局：<span id="perfect">—</span></span>
   </p>
   <p class="small">照片：EricFish，2026/10/11</p>
 </main>
@@ -228,6 +228,16 @@ const store={
   get(){try{return Number(localStorage.getItem("puzzle202701.v3.best"))||0}catch(e){return 0}},
   set(v){try{localStorage.setItem("puzzle202701.v3.best",v)}catch(e){}}
 };
+// 打到事後最高分的牌局（重玩打到的也算），格式 {牌局編號: 分數}
+let perfect={};
+try{perfect=JSON.parse(localStorage.getItem("puzzle202701.v3.perfect"))||{}}catch(e){}
+function addPerfect(seed,score){
+  perfect[seed]=score;
+  try{localStorage.setItem("puzzle202701.v3.perfect",JSON.stringify(perfect))}catch(e){}
+}
+function showPerfect(){
+  $("perfect").textContent=Object.entries(perfect).map(([s,v])=>`#${s}/${v}分`).join("、")||"—";
+}
 const played=new Set();   // 重玩同一副牌的分數不列入最高分
 
 function render(){
@@ -265,6 +275,7 @@ function render(){
   $("next").textContent=g.round>=ROUNDS?"結算":"下一輪";
   $("seed").textContent=g.seed;
   $("best").textContent=store.get()||"—";
+  showPerfect();
   const log=$("log"); log.innerHTML="";
   g.log.slice(-30).reverse().forEach(s=>{const p=document.createElement("div");p.textContent=s;log.appendChild(p);});
   renderResult();
@@ -275,7 +286,9 @@ function renderResult(){
   if(!g.over) return;
   const score=scoreOf(g.doneAt,finalGems(g)), need=drawsNeeded(g.seed), h=hindsight(g.seed);
   if(!played.has(g.seed)){ played.add(g.seed); if(score>store.get()) store.set(score); }
+  if(score>=h.score) addPerfect(g.seed,score);
   $("best").textContent=store.get()||"—";
+  showPerfect();
   $("title").textContent=g.doneAt?`第 ${g.doneAt} 輪集滿！`:"時間到，沒有集滿";
   $("score").textContent=`${score} 分`;
   $("detail").innerHTML="";
