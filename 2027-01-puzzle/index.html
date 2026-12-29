@@ -266,7 +266,7 @@ function renderResult(){
   [`剩餘鑽石 ${finalGems(g)}，共花費 ${g.spent}`,
    g.doneAt?`提早完賽加分 ${earlyBonus(g.doneAt)}（剩 ${ROUNDS-g.doneAt} 輪 × ${EARLY}）`:"沒有集滿，無提早完賽加分",
    `運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
-   `這副牌的事後最高分：${h.score} 分`+(h.round?`（第 ${h.round} 輪集滿，花 ${h.cost} 鑽）`:"")]
+   `這副牌的事後最高分：${h.score} 分`+(h.round?"（第 ？ 輪集滿，花 ？ 鑽）":"")]
    .forEach(s=>{const p=document.createElement("div");p.textContent=s;$("detail").appendChild(p);});
 }
 function start(seed){ game=newGame(seed); $("copy").textContent="複製戰績"; render(); }
