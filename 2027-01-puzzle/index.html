@@ -13,6 +13,14 @@
   html[data-font="xl"] .stats{grid-template-columns:repeat(2,1fr)}
   html[data-font="xl"] .actions{grid-template-columns:1fr 1fr}
   html[data-font="xl"] #next{grid-column:1/-1}
+  .modes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .modes button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);font-weight:700}
+  #window{display:none}
+  #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0;text-align:center}
+  #cards .tile{aspect-ratio:1;border-radius:8px;max-width:110px;width:100%;margin:0 auto}
+  .actions.win{grid-template-columns:1.3fr 1fr}
+  .actions.win #buy1{display:none}
+  html[data-font="xl"] .actions.win{grid-template-columns:1fr}
   .fontsize{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
   .fontsize button{padding:4px 12px}
   .fontsize button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);font-weight:700}
@@ -56,11 +64,16 @@
   </div>
   <a href="../">← 遊戲目錄</a>
   <h1>🧩 拼圖收集賽局</h1>
-  <div class="small">30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，每提早 1 輪再加 5 分，剩下的鑽石也算分。</div>
+  <div class="small" id="intro"></div>
+
+  <div class="modes">
+    <button data-mode="normal">一般模式</button>
+    <button data-mode="window">進階：櫥窗模式</button>
+  </div>
 
   <details class="card">
     <summary>完整規則</summary>
-    <ul>
+    <ul id="rulesNormal">
       <li>獎池 36 片：18 款、每款 2 片，抽出不放回。免費與購買共用同一獎池。</li>
       <li>每一輪發放 50 鑽石和 1 片拼圖。</li>
       <li><b>每輪最多購買 1 次</b>：單買 1 片或 3 片包擇一。</li>
@@ -68,6 +81,14 @@
       <li>累積 5 片重複，立即換 1 片缺的拼圖。<b>兌換款在獎池裡的 2 片仍保留，之後抽到算重複。</b></li>
       <li>集滿就結束，剩下輪數的鑽石（每輪 50）照樣發給你。</li>
       <li>分數 = 集滿 500 ＋ 鑽石每 10 顆 3 分 ＋ 第 20 輪（含）前集滿 300 ＋ 提早完賽每剩 1 輪 5 分（以 30 輪計）。30 輪沒集滿只算鑽石分。</li>
+    </ul>
+    <ul id="rulesWindow">
+      <li>獎池 36 片：18 款、每款 2 片。每一輪發放 50 鑽石和 1 片拼圖。</li>
+      <li>每一輪發完拼圖後，<b>櫥窗會翻出獎池裡的 3 片</b>給你看。</li>
+      <li>可以整包買下這 3 片，或不買。<b>不買就放回獎池重洗</b>，下一輪重新翻。沒有單買。</li>
+      <li>價格看圖片上還缺幾款：缺 10 款以上 110；缺 5～9 款 180；缺 1～4 款 330。</li>
+      <li>重複兌換、集滿和一般模式相同。</li>
+      <li>分數 = 集滿 500 ＋ 鑽石每 10 顆 3 分 ＋ 第 20 輪（含）前集滿 300 ＋ <b>5×n²</b>（n = 21 − 完賽輪）。例：第 20 輪 +5、第 19 輪 +20、第 18 輪 +45、第 15 輪 +180。第 21 輪之後集滿只有 500 和鑽石分。</li>
     </ul>
   </details>
 
@@ -87,9 +108,15 @@
     <div class="small" id="prob"></div>
   </div>
 
+  <div class="card" id="window">
+    <div>櫥窗</div>
+    <div id="cards"></div>
+    <div class="small" id="gain"></div>
+  </div>
+
   <div class="actions">
     <button id="buy1">單買 1 片<br><span class="small" id="price1"></span></button>
-    <button id="buy3">買 3 片包<br><span class="small" id="price3"></span></button>
+    <button id="buy3"><span id="label3">買 3 片包</span><br><span class="small" id="price3"></span></button>
     <button id="next" class="primary">下一輪</button>
   </div>
 
@@ -117,9 +144,13 @@
 const N=18, ROUNDS=30, K=5, INCOME=50;
 // 價格看「圖片上還缺幾款」：缺越少越貴
 const TIERS=[{min:10,1:30,3:70},{min:5,1:50,3:120},{min:1,1:90,3:220}];
-const price=(missing,n)=>TIERS.find(t=>missing>=t.min)[n];
+// 櫥窗模式只有 3 片，因為看得到內容，價格較高
+const WTIERS=[{min:10,3:110},{min:5,3:180},{min:1,3:330}];
+const price=(missing,n,mode)=>(mode==="window"?WTIERS:TIERS).find(t=>missing>=t.min)[n];
 const REWARD=500, BONUS=300, BONUS_ROUND=20, EARLY=5;
-const earlyBonus=done=>done?(ROUNDS-done)*EARLY:0;
+// 一般模式：每剩 1 輪 5 分。櫥窗模式：第 20 輪（含）前集滿加 5×n²，n=21−完賽輪
+const earlyBonus=(done,mode)=>!done?0:mode!=="window"?(ROUNDS-done)*EARLY
+  :done<=BONUS_ROUND?EARLY*(BONUS_ROUND+1-done)**2:0;
 const $=id=>document.getElementById(id);
 
 // ---- 可重現的亂數：同一個編號＝同一副牌 ----
@@ -132,18 +163,28 @@ function rng(seed){
 function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
 // ---- 遊戲邏輯（不碰畫面）----
-function newGame(seed){
+// 櫥窗模式：每一輪各有一組固定的洗牌順序（同一編號、同樣操作＝同樣結果）
+// 36 張牌的第 i 張是第 i>>1 款
+function windowKeys(seed){
+  const r=rng(Math.imul(seed,7919)+13), freeOrder=[], winOrder=[];
+  for(let t=1;t<=ROUNDS;t++){
+    freeOrder[t]=shuffle([...Array(2*N).keys()],r);
+    winOrder[t]=shuffle([...Array(2*N).keys()],r);
+  }
+  return {freeOrder,winOrder};
+}
+function newGame(seed,mode="normal"){
   const r=rng(seed), ids=[...Array(N).keys()];
-  const g={seed, deck:shuffle([...ids,...ids],r), priority:shuffle([...ids],r),
+  const g={seed, mode, win:[], deck:shuffle([...ids,...ids],r), priority:shuffle([...ids],r),
     drawn:0, round:0, gems:0, spent:0, owned:new Set(), exchanged:new Set(),
     copies:Array(N).fill(0), dups:0, bought:false, over:false, doneAt:null, log:[], fresh:new Set()};
+  if(mode==="window"){ g.used=Array(2*N).fill(false); Object.assign(g,windowKeys(seed)); }
   startRound(g);
   return g;
 }
 const complete=g=>g.owned.size===N;
-function draw(g){
-  if(complete(g)||g.drawn>=g.deck.length) return;
-  const c=g.deck[g.drawn++]; g.copies[c]++;
+function reveal(g,c){
+  g.drawn++; g.copies[c]++;
   if(g.owned.has(c)){ g.dups++; g.log.push(`抽到 #${c+1}（重複）`); }
   else { g.owned.add(c); g.fresh.add(c); g.log.push(`抽到 #${c+1} ✨新拼圖`); }
   if(g.dups===K && !complete(g)){
@@ -152,33 +193,49 @@ function draw(g){
     g.log.push(`🔁 5 片重複換到 #${x+1}；獎池裡 #${x+1} 的 2 片現在算重複`);
   }
 }
+function takeCard(g,i){ g.used[i]=true; reveal(g,i>>1); }
+function draw(g){
+  if(complete(g)||g.drawn>=g.deck.length) return;
+  if(g.mode==="window") takeCard(g,g.freeOrder[g.round].find(i=>!g.used[i]));
+  else reveal(g,g.deck[g.drawn]);
+}
+const windowOf=g=>g.winOrder[g.round].filter(i=>!g.used[i]).slice(0,3);
+// 買下櫥窗會拿到什麼（不改動目前的牌局）
+function preview(g){
+  const c={...g,owned:new Set(g.owned),exchanged:new Set(g.exchanged),copies:[...g.copies],used:[...g.used],fresh:new Set(),log:[]};
+  const cards=g.win.map(i=>{const id=i>>1, isNew=!c.owned.has(id); if(!complete(c)) takeCard(c,i); return {id,isNew};});
+  return {cards, gain:c.owned.size-g.owned.size, exchange:c.exchanged.size-g.exchanged.size};
+}
 function finishIfDone(g){
   if(complete(g)){ g.over=true; g.doneAt=g.round; }
 }
 function startRound(g){
   g.round++; g.gems+=INCOME; g.bought=false; g.log.push(`— 第 ${g.round} 輪 —`);
   draw(g); finishIfDone(g);
+  g.win=g.mode==="window"&&!g.over?windowOf(g):[];
 }
 function canBuy(g,n){
-  return !g.over && !g.bought && g.deck.length-g.drawn>=n && g.gems>=price(N-g.owned.size,n);
+  if(g.mode==="window" && (n!==3 || g.win.length!==3)) return false;
+  return !g.over && !g.bought && g.deck.length-g.drawn>=n && g.gems>=price(N-g.owned.size,n,g.mode);
 }
 function buy(g,n){
   if(!canBuy(g,n)) return;
-  const cost=price(N-g.owned.size,n);
+  const cost=price(N-g.owned.size,n,g.mode);
   g.fresh.clear(); g.gems-=cost; g.spent+=cost; g.bought=true;
-  g.log.push(`花 ${cost} 鑽${n===1?"單買 1 片":"買 3 片包"}`);
-  for(let i=0;i<n;i++) draw(g);
+  g.log.push(`花 ${cost} 鑽${g.mode==="window"?"買下櫥窗":n===1?"單買 1 片":"買 3 片包"}`);
+  if(g.mode==="window"){ for(const i of g.win) if(!complete(g)) takeCard(g,i); g.win=[]; }
+  else for(let i=0;i<n;i++) draw(g);
   finishIfDone(g);
 }
 function next(g){
   if(g.over) return;
   g.fresh.clear();
-  if(g.round>=ROUNDS){ g.over=true; return; }
+  if(g.round>=ROUNDS){ g.over=true; g.win=[]; return; }
   startRound(g);
 }
 function finalGems(g){ return g.gems + (g.doneAt ? (ROUNDS-g.doneAt)*INCOME : 0); }
-function scoreOf(done,gems){
-  return gems*3/10 + (done ? REWARD + (done<=BONUS_ROUND?BONUS:0) : 0) + earlyBonus(done);
+function scoreOf(done,gems,mode){
+  return gems*3/10 + (done ? REWARD + (done<=BONUS_ROUND?BONUS:0) : 0) + earlyBonus(done,mode);
 }
 // 這副牌總共要抽幾片才集滿（抽牌順序固定，跟什麼時候買無關）
 function drawsNeeded(seed){
@@ -218,34 +275,116 @@ function hindsight(seed){
   }
   return best(1,1,INCOME);
 }
+// 櫥窗模式的事後最高分：知道之後每一輪會翻出什麼，搜尋所有「買／不買」
+function hindsightWindow(seed){
+  const g=newGame(seed,"window"), {freeOrder,winOrder,priority}=g;
+  const used=g.used.slice();
+  let owned=0; g.owned.forEach(i=>owned|=1<<i);
+  let best=0;
+  const PACK=WTIERS[0][3];
+  const score=(done,gems)=>scoreOf(done,gems,"window");
+  // 樂觀上限：之後每包都算最低價、3 片全是新的；每輪最多 1 包（本輪還可以買）
+  function bound(t,m,spent){
+    let top=(ROUNDS*INCOME-spent)*3/10;
+    for(let b=0;3*b<m+3;b++){
+      let d=0; while(d+3*Math.min(b,d+1)<m) d++;
+      if(t+d<=ROUNDS) top=Math.max(top,score(t+d,ROUNDS*INCOME-spent-PACK*b));
+    }
+    return top;
+  }
+  // 狀態：第 t 輪剛拿完免費片、本輪還沒決定
+  function go(t,owned,count,dups,gems){
+    const spent=t*INCOME-gems;
+    if(count===N){ best=Math.max(best,score(t,gems+(ROUNDS-t)*INCOME)); return; }
+    if(bound(t,N-count,spent)<=best) return;
+    const undo=[];
+    const take=(st,i)=>{
+      used[i]=true; undo.push(i); const c=i>>1;
+      if(st.owned>>c&1){
+        st.dups++;
+        if(st.dups===K){ const x=priority.find(j=>!(st.owned>>j&1)); st.owned|=1<<x; st.count++; st.dups=0; }
+      } else { st.owned|=1<<c; st.count++; }
+    };
+    const advance=(st,left)=>{
+      if(t>=ROUNDS){ best=Math.max(best,score(null,left)); return; }
+      const next={...st}, mark=undo.length;
+      take(next,freeOrder[t+1].find(i=>!used[i]));
+      go(t+1,next.owned,next.count,next.dups,left+INCOME);
+      while(undo.length>mark) used[undo.pop()]=false;
+    };
+    const state={owned,count,dups};
+    const cost=price(N-count,3,"window");
+    if(gems>=cost){
+      const win=[];
+      for(const i of winOrder[t]){ if(!used[i]) win.push(i); if(win.length===3) break; }
+      if(win.length===3){
+        const bought={...state}, mark=undo.length;
+        for(const i of win) if(bought.count<N) take(bought,i);
+        if(bought.count===N) best=Math.max(best,score(t,gems-cost+(ROUNDS-t)*INCOME));
+        else if(bound(t+1,N-bought.count,spent+cost)>best) advance(bought,gems-cost);
+        while(undo.length>mark) used[undo.pop()]=false;
+      }
+    }
+    advance(state,gems);
+  }
+  go(1,owned,g.owned.size,g.dups,g.gems);
+  return {score:best, round:true};
+}
 function luckName(n){
   return n<=22?"大歐皇 👑":n<=25?"小歐皇 ✨":n<=27?"普通人 🙂":n<=30?"有點非 🌧️":"非酋 🌚";
 }
 
 // ---- 畫面 ----
-let game;
+let game, mode="normal";
+const keyOf=name=>`puzzle202701.${mode==="window"?"window":"v3"}.${name}`;   // 兩種模式紀錄分開
 const store={
-  get(){try{return Number(localStorage.getItem("puzzle202701.v3.best"))||0}catch(e){return 0}},
-  set(v){try{localStorage.setItem("puzzle202701.v3.best",v)}catch(e){}}
+  get(){try{return Number(localStorage.getItem(keyOf("best")))||0}catch(e){return 0}},
+  set(v){try{localStorage.setItem(keyOf("best"),v)}catch(e){}}
 };
 // 打到事後最高分的牌局（重玩打到的也算），格式 {牌局編號: 分數}
 let perfect={};
-try{perfect=JSON.parse(localStorage.getItem("puzzle202701.v3.perfect"))||{}}catch(e){}
+function loadPerfect(){ try{perfect=JSON.parse(localStorage.getItem(keyOf("perfect")))||{}}catch(e){perfect={}} }
 function addPerfect(seed,score){
   perfect[seed]=score;
-  try{localStorage.setItem("puzzle202701.v3.perfect",JSON.stringify(perfect))}catch(e){}
+  try{localStorage.setItem(keyOf("perfect"),JSON.stringify(perfect))}catch(e){}
 }
 function showPerfect(){
   $("perfect").textContent=Object.entries(perfect).map(([s,v])=>`#${s}/${v}分`).join("、")||"—";
 }
 const played=new Set();   // 重玩同一副牌的分數不列入最高分
+const hcache=new Map();
+function bestPossible(g){
+  const k=g.mode+":"+g.seed;
+  if(!hcache.has(k)) hcache.set(k,g.mode==="window"?hindsightWindow(g.seed):hindsight(g.seed));
+  return hcache.get(k);
+}
+function tile(i){
+  const d=document.createElement("div"); d.className="tile own";
+  d.style.backgroundImage="url(puzzle.jpg)";
+  d.style.backgroundPosition=`${(i%6)*20}% ${Math.floor(i/6)*50}%`;
+  return d;
+}
+function renderWindow(g){
+  $("window").style.display=g.mode==="window"&&!g.over?"block":"none";
+  const cards=$("cards"); cards.innerHTML=""; $("gain").textContent="";
+  if(g.mode!=="window"||g.over) return;
+  if(!g.win.length){ $("gain").textContent=g.bought?"本輪櫥窗已買走。":"獎池不足 3 片，櫥窗休息。"; return; }
+  const p=preview(g);
+  p.cards.forEach(({id,isNew})=>{
+    const box=document.createElement("div"), t=tile(id), label=document.createElement("div");
+    if(!isNew) t.style.filter="grayscale(1) brightness(.5)";
+    label.className="small"; label.textContent=`#${id+1} ${isNew?"✨新":"重複"}`;
+    box.append(t,label); cards.appendChild(box);
+  });
+  $("gain").textContent=`買下可多收集 ${p.gain} 款`+(p.exchange?`（含重複兌換 ${p.exchange} 款）`:"")+"。不買會放回獎池。";
+}
 
 function render(){
   const g=game;
   $("round").textContent=g.round;
   $("gems").textContent=g.gems;
   $("count").textContent=g.owned.size;
-  $("now").textContent=g.over ? "—" : scoreOf(g.round,g.gems+(ROUNDS-g.round)*INCOME);
+  $("now").textContent=g.over ? "—" : scoreOf(g.round,g.gems+(ROUNDS-g.round)*INCOME,g.mode);
   const board=$("board"); board.innerHTML=""; board.classList.toggle("done",complete(g));
   for(let i=0;i<N;i++){
     const d=document.createElement("div"); d.className="tile";
@@ -268,8 +407,11 @@ function render(){
   const miss=N-g.owned.size;
   for(const n of [1,3]){
     $("buy"+n).disabled=!canBuy(g,n);
-    $("price"+n).textContent=miss?price(miss,n)+" 鑽":"—";
+    $("price"+n).textContent=miss&&(g.mode!=="window"||n===3)?price(miss,n,g.mode)+" 鑽":"—";
   }
+  $("label3").textContent=g.mode==="window"?"買下櫥窗 3 片":"買 3 片包";
+  document.querySelector(".actions").classList.toggle("win",g.mode==="window");
+  renderWindow(g);
   $("shop").textContent=g.over?"":g.bought?"本輪已購買，下一輪才能再買":`缺 ${miss} 款的價格，每輪限買一次`;
   $("next").disabled=g.over;
   $("next").textContent=g.round>=ROUNDS?"結算":"下一輪";
@@ -284,8 +426,9 @@ function renderResult(){
   const g=game, box=$("result");
   box.style.display=g.over?"block":"none";
   if(!g.over) return;
-  const score=scoreOf(g.doneAt,finalGems(g)), need=drawsNeeded(g.seed), h=hindsight(g.seed);
-  if(!played.has(g.seed)){ played.add(g.seed); if(score>store.get()) store.set(score); }
+  const score=scoreOf(g.doneAt,finalGems(g),g.mode), h=bestPossible(g), win=g.mode==="window";
+  const need=win?0:drawsNeeded(g.seed), id=g.mode+":"+g.seed;
+  if(!played.has(id)){ played.add(id); if(score>store.get()) store.set(score); }
   if(score>=h.score) addPerfect(g.seed,score);
   $("best").textContent=store.get()||"—";
   showPerfect();
@@ -294,12 +437,15 @@ function renderResult(){
   $("detail").innerHTML="";
   [score>=h.score?"🎉 恭喜達成此局最佳解！太神了！":"💪 這副牌還有進步空間，再加油！",
    `剩餘鑽石 ${finalGems(g)}，共花費 ${g.spent}`,
-   g.doneAt?`提早完賽加分 ${earlyBonus(g.doneAt)}（剩 ${ROUNDS-g.doneAt} 輪 × ${EARLY}）`:"沒有集滿，無提早完賽加分",
-   `運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
+   !g.doneAt?"沒有集滿，無提早完賽加分"
+   :!win?`提早完賽加分 ${earlyBonus(g.doneAt,g.mode)}（剩 ${ROUNDS-g.doneAt} 輪 × ${EARLY}）`
+   :g.doneAt<=BONUS_ROUND?`提早完賽加分 ${earlyBonus(g.doneAt,g.mode)}（5 × ${BONUS_ROUND+1-g.doneAt}²）`
+   :"第 20 輪後才集滿，沒有 300 分和提早加分",
+   win?"":`運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
    `這副牌的事後最高分：${h.score} 分`+(h.round?"（第 ？ 輪集滿，花 ？ 鑽）":"")]
-   .forEach(s=>{const p=document.createElement("div");p.textContent=s;$("detail").appendChild(p);});
+   .filter(Boolean).forEach(s=>{const p=document.createElement("div");p.textContent=s;$("detail").appendChild(p);});
 }
-function start(seed){ game=newGame(seed); $("copy").textContent="複製戰績"; render(); }
+function start(seed){ game=newGame(seed,mode); $("copy").textContent="複製戰績"; render(); }
 const randomSeed=()=>1+Math.floor(Math.random()*999999);
 
 $("buy1").onclick=()=>{buy(game,1);render();};
@@ -310,8 +456,8 @@ $("again").onclick=()=>start(game.seed);
 $("fresh").onclick=()=>start(randomSeed());
 $("copy").onclick=()=>{
   const g=game;
-  const text=`拼圖收集賽局 #${g.seed}：${scoreOf(g.doneAt,finalGems(g))} 分`+
-    `（${g.doneAt?"第 "+g.doneAt+" 輪集滿":"未集滿"}，${luckName(drawsNeeded(g.seed))}）`;
+  const text=`拼圖收集賽局${g.mode==="window"?"（櫥窗模式）":""} #${g.seed}：${scoreOf(g.doneAt,finalGems(g),g.mode)} 分`+
+    `（${g.doneAt?"第 "+g.doneAt+" 輪集滿":"未集滿"}${g.mode==="window"?"":"，"+luckName(drawsNeeded(g.seed))}）`;
   const fail=()=>window.prompt("請手動複製",text);
   navigator.clipboard ? navigator.clipboard.writeText(text).then(()=>$("copy").textContent="已複製",fail) : fail();
 };
@@ -325,7 +471,27 @@ document.querySelectorAll(".fontsize button").forEach(b=>b.onclick=()=>setFont(b
 let savedFont="m";
 try{const v=localStorage.getItem("puzzle202701.font"); if(["m","l","xl"].includes(v)) savedFont=v;}catch(e){}
 setFont(savedFont);
-const fromUrl=Number(new URLSearchParams(location.search).get("seed"));
+// ---- 模式 ----
+function setMode(m){
+  mode=m;
+  try{localStorage.setItem("puzzle202701.mode",m)}catch(e){}
+  document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===m));
+  $("rulesNormal").hidden=m!=="normal"; $("rulesWindow").hidden=m!=="window";
+  $("intro").textContent=m==="window"
+    ?"30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，越早完成加越多（5×n²），剩下的鑽石也算分。"
+    :"30 輪內集滿 18 款拼圖。20 輪內完成加 300 分，每提早 1 輪再加 5 分，剩下的鑽石也算分。";
+  loadPerfect();
+}
+document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>{
+  if(b.dataset.mode!==mode){ setMode(b.dataset.mode); start(randomSeed()); }
+});
+const params=new URLSearchParams(location.search), fromUrl=Number(params.get("seed"));
+let firstMode=params.get("mode");
+if(!firstMode){
+  if(fromUrl) firstMode="normal";   // 舊的分享網址都是一般模式
+  else try{firstMode=localStorage.getItem("puzzle202701.mode")}catch(e){}
+}
+setMode(firstMode==="window"?"window":"normal");
 start(Number.isInteger(fromUrl)&&fromUrl>0?fromUrl:randomSeed());
 </script>
 </body>
