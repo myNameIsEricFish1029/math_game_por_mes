@@ -283,11 +283,11 @@ function hindsightWindow(seed){
   let best=0;
   const PACK=WTIERS[0][3];
   const score=(done,gems)=>scoreOf(done,gems,"window");
-  // 樂觀上限：之後每包都算最低價、3 片全是新的；每輪最多 1 包（本輪還可以買）
-  function bound(t,m,spent){
+  // 樂觀上限：之後每包都算最低價、3 片全是新的；每輪最多 1 包（now=1 表示第 t 輪還可以買）
+  function bound(t,m,spent,now){
     let top=(ROUNDS*INCOME-spent)*3/10;
     for(let b=0;3*b<m+3;b++){
-      let d=0; while(d+3*Math.min(b,d+1)<m) d++;
+      let d=0; while(d+3*Math.min(b,d+now)<m) d++;
       if(t+d<=ROUNDS) top=Math.max(top,score(t+d,ROUNDS*INCOME-spent-PACK*b));
     }
     return top;
@@ -296,7 +296,7 @@ function hindsightWindow(seed){
   function go(t,owned,count,dups,gems){
     const spent=t*INCOME-gems;
     if(count===N){ best=Math.max(best,score(t,gems+(ROUNDS-t)*INCOME)); return; }
-    if(bound(t,N-count,spent)<=best) return;
+    if(bound(t,N-count,spent,1)<=best) return;
     const undo=[];
     const take=(st,i)=>{
       used[i]=true; undo.push(i); const c=i>>1;
@@ -321,7 +321,7 @@ function hindsightWindow(seed){
         const bought={...state}, mark=undo.length;
         for(const i of win) if(bought.count<N) take(bought,i);
         if(bought.count===N) best=Math.max(best,score(t,gems-cost+(ROUNDS-t)*INCOME));
-        else if(bound(t+1,N-bought.count,spent+cost)>best) advance(bought,gems-cost);
+        else if(bound(t,N-bought.count,spent+cost,0)>best) advance(bought,gems-cost);
         while(undo.length>mark) used[undo.pop()]=false;
       }
     }
