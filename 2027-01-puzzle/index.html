@@ -442,7 +442,7 @@ function renderResult(){
    :g.doneAt<=BONUS_ROUND?`提早完賽加分 ${earlyBonus(g.doneAt,g.mode)}（5 × ${BONUS_ROUND+1-g.doneAt}²）`
    :"第 20 輪後才集滿，沒有 300 分和提早加分",
    win?"":`運氣鑑定：${luckName(need)}（這副牌要抽 ${need} 片，平均約 26 片）`,
-   `這副牌的事後最高分：${h.score} 分`+(h.round?"（第 ？ 輪集滿，花 ？ 鑽）":"")]
+   score>=h.score?`這副牌的事後最高分：${h.score} 分`:"這副牌的事後最高分：？？？（打到才揭曉）"]
    .filter(Boolean).forEach(s=>{const p=document.createElement("div");p.textContent=s;$("detail").appendChild(p);});
 }
 function start(seed){ game=newGame(seed,mode); $("copy").textContent="複製戰績"; render(); }
